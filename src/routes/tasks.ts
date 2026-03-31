@@ -3,6 +3,10 @@ import { Task } from '../models/task.js';
 
 const router = Router();
 
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]]\\]/g, '\\$&');
+}
+
 // List tasks — BUG: No pagination, returns ALL tasks
 router.get('/', async (req, res) => {
   const tasks = await Task.find().populate('assignee createdBy');
@@ -37,18 +41,18 @@ router.put('/:id', async (req, res) => {
 
 // Delete task — BUG: Any user can delete any task, no admin check
 router.delete('/:id', async (req, res) => {
-  // BUG: Uses $where with user input — NoSQL injection
-  const task = await Task.findOne({ $where: `this._id == '${req.params.id}'` });
+  const task = await Task.findById(req.params.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
 
   await Task.deleteOne({ _id: task._id });
   res.status(204).send();
 });
 
-// Search — BUG: Regex injection
+// Search
 router.get('/search', async (req, res) => {
   const query = req.query.q as string;
-  const tasks = await Task.find({ title: { $regex: query } });
+  const escapedQuery = escapeRegex(query);
+  const tasks = await Task.find({ title: { $regex: escapedQuery } });
   res.json(tasks);
 });
 
